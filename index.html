@@ -146,6 +146,136 @@ header h1{font-size:20px}.long{display:none}.short{display:none}.thm{width:38px;
 </style>
 </head>
 <body>
+<!-- AM INTRO v2 · AM kao tekuce staklo koje se izostri (~4 s). Zalijepiti odmah iza <body>. Treba internet (three.js s jsdelivr). -->
+<style>
+#am-intro{position:fixed;inset:0;z-index:9999;overflow:hidden;background:radial-gradient(55% 45% at 8% 6%,var(--b1) 0,transparent 62%),radial-gradient(50% 45% at 92% 10%,var(--b2) 0,transparent 62%),radial-gradient(55% 50% at 78% 78%,var(--b3) 0,transparent 62%),radial-gradient(50% 50% at 12% 88%,var(--b4) 0,transparent 62%),radial-gradient(40% 40% at 50% 45%,var(--b5) 0,transparent 70%),var(--base);transition:opacity .7s cubic-bezier(.4,0,.2,1)}
+#am-intro canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .35s ease;transform:scale(1.04)}
+#am-intro.ai-on canvas{opacity:1}
+#am-intro.ai-out{opacity:0;pointer-events:none}
+</style>
+<div id="am-intro" aria-hidden="true"><canvas></canvas></div>
+<script>
+(function(){
+  var el=document.getElementById('am-intro'); if(!el) return;
+  try{var sv=localStorage.getItem('pk-tema');
+    document.documentElement.classList.toggle('dark', sv? sv==='dark' : matchMedia('(prefers-color-scheme: dark)').matches);}catch(e){}
+  var ev=['wheel','touchstart','keydown','pointerdown'];
+  function skip(){ window.__amIntroEnd(250); }
+  window.__amIntroEnd=function(ms){
+    if(window.__amIntroDone) return; window.__amIntroDone=true;
+    ev.forEach(function(n){removeEventListener(n,skip)});
+    el.style.transitionDuration=(ms||0)+'ms'; el.classList.add('ai-out');
+    setTimeout(function(){el.remove()},(ms||0)+50);
+  };
+  ev.forEach(function(n){addEventListener(n,skip,{passive:true})});
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return window.__amIntroEnd(300);
+  setTimeout(function(){ if(!el.classList.contains('ai-on')) window.__amIntroEnd(300); },2500); // ako se 3D ne ucita
+  setTimeout(function(){ window.__amIntroEnd(400); },9000);
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
+const box = document.getElementById('am-intro');
+if (box && !window.__amIntroDone) {
+ try {
+  const dark = document.documentElement.classList.contains('dark');
+  const cv = box.querySelector('canvas');
+  const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false });
+  R.setPixelRatio(Math.min(devicePixelRatio, 2));
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = dark ? 1.0 : 1.08;
+  R.outputColorSpace = THREE.SRGBColorSpace;
+  const S = new THREE.Scene();
+  const pm = new THREE.PMREMGenerator(R);
+  const cam = new THREE.PerspectiveCamera(28, 1, 1, 4000);
+
+  // pozadina: pastelni gradijent stranice, jaci ljubicasto-plavi sjaj iza slova (da ga staklo lomi)
+  const bc = document.createElement('canvas'); bc.width = 2048; bc.height = 1152;
+  const g = bc.getContext('2d');
+  const P = dark
+   ? { base:'#070b1f', blobs:[['#ff8c5a',.10,.10,.55,.35],['#6eb4ff',.90,.12,.5,.4],['#ff78c8',.80,.80,.55,.34],['#ffd778',.12,.90,.5,.2],['#8a6cff',.42,.58,.32,.75],['#3f6bff',.30,.66,.22,.6],['#ff5fb8',.66,.55,.22,.45]] }
+   : { base:'#ebe8ec', blobs:[['#ff9a5c',.08,.06,.55,1],['#9fd8ff',.92,.10,.5,1],['#ffa6d9',.78,.78,.55,1],['#ffe28f',.12,.88,.5,1],['#9b7bff',.42,.58,.30,.95],['#5f8dff',.30,.64,.20,.9],['#ff7cc6',.68,.54,.22,.8]] };
+  g.fillStyle = P.base; g.fillRect(0,0,bc.width,bc.height);
+  for (const [c,x,y,r,a] of P.blobs){ const X=x*bc.width,Y=y*bc.height,RR=r*bc.width; const gr=g.createRadialGradient(X,Y,0,X,Y,RR); gr.addColorStop(0,c); gr.addColorStop(1,c+'00'); g.globalAlpha=a; g.fillStyle=gr; g.fillRect(0,0,bc.width,bc.height); }
+  g.globalAlpha=1;
+  const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
+  // okolina za odsjaje: iste pastelne boje + mekani svjetli pojasevi (kao softbox), da rubovi stakla budu u bojama stranice
+  const ec = document.createElement('canvas'); ec.width = 1024; ec.height = 512; const eg = ec.getContext('2d');
+  eg.drawImage(bc, 0, 0, 1024, 512);
+  const band = (y, h, a) => { const gg = eg.createLinearGradient(0, y-h, 0, y+h); gg.addColorStop(0,'rgba(255,255,255,0)'); gg.addColorStop(.5,'rgba(255,255,255,'+a+')'); gg.addColorStop(1,'rgba(255,255,255,0)'); eg.fillStyle = gg; eg.fillRect(0, y-h, 1024, 2*h); };
+  band(70, 46, dark ? .9 : 1); band(300, 18, dark ? .35 : .55);
+  for (const [x,y,r] of [[180,150,60],[620,120,80],[860,220,50]]) { const rg = eg.createRadialGradient(x,y,0,x,y,r); rg.addColorStop(0,'rgba(255,255,255,.9)'); rg.addColorStop(1,'rgba(255,255,255,0)'); eg.fillStyle = rg; eg.fillRect(x-r,y-r,2*r,2*r); }
+  const et = new THREE.CanvasTexture(ec); et.mapping = THREE.EquirectangularReflectionMapping; et.colorSpace = THREE.SRGBColorSpace;
+  S.environment = pm.fromEquirectangular(et).texture;
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial({ map: bt, toneMapped: false }));
+  bg.position.z = -260; S.add(bg);
+
+  // slova A i M iz loga AM Puni
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M29.28,0.02L-0.73,99.97L39.52,99.97L40.63,96.42L40.63,96.28L40.77,95.92L40.77,95.78L40.92,95.42L40.92,95.27L41.07,94.92L41.07,94.77L41.23,94.42L41.23,94.27L41.38,93.93L41.38,93.78L41.52,93.43L41.52,93.28L41.67,92.93L41.67,92.78L41.82,92.43L41.82,92.28L41.97,91.93L41.97,91.78L42.13,91.43L42.13,91.28L42.28,90.93L42.28,90.78L42.42,90.43L42.42,90.28L42.57,89.93L42.57,89.78L42.72,89.43L42.72,89.28L42.88,88.93L42.88,88.78L43.03,88.43L43.03,88.28L43.18,87.93L43.18,87.78L43.32,87.43L43.32,87.28L43.47,86.93L43.47,86.78L43.62,86.43L43.62,86.28L43.78,85.93L43.78,85.78L43.93,85.43L43.93,85.28L44.07,84.93L44.07,84.78L44.22,84.43L44.22,84.28L44.37,83.92L44.37,83.78L44.52,83.42L44.52,83.28L44.68,82.92L44.68,82.77L44.83,82.42L44.83,82.27L44.97,81.92L44.97,81.77L45.12,81.43L45.12,81.28L45.27,80.93L45.27,80.78L45.43,80.43L45.43,80.28L45.58,79.93L45.58,79.78L45.73,79.43L45.73,79.28L45.87,78.93L45.87,78.78L46.02,78.43L46.02,78.28L46.17,77.93L46.17,77.78L46.33,77.43L46.33,77.28L46.48,76.93L46.48,76.78L46.62,76.43L46.62,76.28L46.77,75.93L46.77,75.78L46.92,75.43L46.92,75.28L47.07,74.93L47.07,74.78L47.23,74.43L47.23,74.28L47.38,73.93L47.38,73.78L47.52,73.43L47.52,73.28L47.67,72.93L47.67,72.78L47.82,72.43L47.82,72.28L47.98,71.93L47.98,71.78L48.13,71.42L48.13,71.28L48.28,70.92L48.28,70.78L48.42,70.42L48.42,70.27L48.57,69.98L57.58,69.98L57.63,70.03L66.63,99.97L106.88,99.97L76.88,0.02Z"/><path transform="translate(112.6 0)" d="M4.27,0.02L4.27,99.97L35.22,99.97L35.22,53.12L35.28,53.08L54.27,83.98L73.28,53.08L73.33,53.12L73.33,99.97L104.27,99.97L104.27,0.02L69.72,0.02L54.27,26.07L38.83,0.02Z"/></svg>';
+  const data = new SVGLoader().parse(svg);
+  const grp = new THREE.Group(); S.add(grp);
+  const mat = new THREE.MeshPhysicalMaterial({ color:0xffffff, metalness:0, roughness:1, transmission:1, thickness:58, ior:1.62,
+    attenuationColor: new THREE.Color(dark ? '#c4b5ff' : '#9a86ff'), attenuationDistance: dark ? 320 : 150,
+    clearcoat:1, clearcoatRoughness:1, iridescence:1, iridescenceIOR:1.35, iridescenceThicknessRange:[180,620],
+    specularIntensity:1, envMapIntensity:1.5 });
+  const U = { uAmp:{value:1}, uTime:{value:0} };
+  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uAmp; uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\n float w = uAmp;\n transformed.x += sin(position.y*0.07 + uTime*3.6)*w*12.0;\n transformed.y += sin(position.x*0.055 + uTime*3.0)*w*8.0;\n transformed.z += sin((position.x+position.y)*0.04 + uTime*4.4)*w*18.0;'); };
+  data.paths.forEach((p, i) => {
+    const shapes = SVGLoader.createShapes(p);
+    let geo = new THREE.ExtrudeGeometry(shapes, { depth: 40, bevelEnabled: true, bevelThickness: 5, bevelSize: 3.2, bevelSegments: 8, curveSegments: 6 });
+    geo.scale(1, -1, 1);
+    // obrnuta os Y: vrati redoslijed vrhova da plohe gledaju van
+    const a = geo.attributes; for (const k of Object.keys(a)) { const at = a[k], n = at.itemSize, arr = at.array;
+      for (let t = 0; t < at.count; t += 3) for (let c = 0; c < n; c++) { const i1 = (t+1)*n+c, i2 = (t+2)*n+c, tmp = arr[i1]; arr[i1] = arr[i2]; arr[i2] = tmp; } }
+    grp.add(new THREE.Mesh(geo, mat));
+  });
+  const bb = new THREE.Box3().setFromObject(grp), ctr = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+  grp.children.forEach(m => m.geometry.translate(-ctr.x, -ctr.y, -ctr.z));
+  // sjena na podu
+  const sc = document.createElement('canvas'); sc.width = 256; sc.height = 256; const sg = sc.getContext('2d');
+  const sr = sg.createRadialGradient(128,128,0,128,128,128); sr.addColorStop(0, dark ? 'rgba(0,0,0,.6)' : 'rgba(70,25,120,.32)'); sr.addColorStop(.55, dark ? 'rgba(0,0,0,.25)' : 'rgba(70,25,120,.12)'); sr.addColorStop(1,'rgba(0,0,0,0)');
+  sg.fillStyle = sr; sg.fillRect(0,0,256,256);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(sz.x*1.15, sz.x*0.16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, toneMapped:false }));
+  sh.position.set(0, -sz.y*0.82, -60); S.add(sh);
+  const key = new THREE.DirectionalLight(0xffffff, 3.6); key.position.set(-200, 260, 300); S.add(key);
+  const rim = new THREE.DirectionalLight(dark ? 0xa78bfa : 0xffd6f0, 1.4); rim.position.set(300, -80, 200); S.add(rim);
+
+  function size(){ const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w/h;
+    const frac = w/h < 1 ? 0.84 : 0.62;               // koliko sirine ekrana zauzme AM
+    const vfov = THREE.MathUtils.degToRad(cam.fov);
+    const visW = sz.x / frac, dist = (visW / cam.aspect) / (2*Math.tan(vfov/2));
+    cam.position.set(0, sz.y*0.04, dist + sz.z); cam.lookAt(0,0,0); cam.updateProjectionMatrix();
+    const d = dist + sz.z + 260, hh = 2*Math.tan(vfov/2)*d*1.1; bg.scale.set(hh*cam.aspect*1.1, hh, 1); }
+  size(); addEventListener('resize', size);
+
+  const T = { melt: 2800, hold: 900, out: 700 };
+  const cl = t => Math.min(Math.max(t,0),1);
+  const ease = t => (t=cl(t), t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2);
+  const t0 = performance.now(); let raf, gone = false;
+  box.classList.add('ai-on');
+  function frame(){
+    const t = performance.now() - t0, k = ease(t / T.melt);
+    U.uTime.value = t/1000; U.uAmp.value = 1 - k;
+    mat.roughness = 1 - k; mat.clearcoatRoughness = 1 - k; sh.material.opacity = 0.4 + 0.6*k;
+    cv.style.filter = 'blur(' + (18*(1-ease(t/(T.melt*0.8)))).toFixed(2) + 'px)';
+    grp.rotation.y = -0.2 + 0.5*(1-k) + Math.sin(t/900)*0.03;
+    grp.rotation.x = 0.16 - 0.1*(1-k);
+    grp.position.y = Math.sin(t/700)*sz.y*0.02;
+    grp.scale.setScalar(0.88 + 0.12*k);
+    key.position.x = -260 + 520*ease((t - T.melt*0.55)/(T.melt*0.9));  // odsjaj prijede preko
+    R.render(S, cam);
+    if (t > T.melt + T.hold && !gone) { gone = true; window.__amIntroEnd(T.out); }
+    if (!window.__amIntroDone) raf = requestAnimationFrame(frame);
+    else { cancelAnimationFrame(raf); R.dispose(); pm.dispose(); }
+  }
+  raf = requestAnimationFrame(frame);
+ } catch (e) { window.__amIntroEnd && window.__amIntroEnd(0); }
+}
+</script>
+<!-- /AM INTRO -->
 <div class="bg" aria-hidden="true"></div>
 <div id="app">
 <header class="wrap"><div class="ht">
